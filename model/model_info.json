@@ -14,6 +14,25 @@
     "white-glass"
   ],
   "img_size": 224,
-  "input": "RGB 0-255 float32, redimensionado diretamente para 224x224 (bilinear)",
-  "modelo": "PROVISÓRIO (teste de deploy) - camada de topo não treinada"
+  "input": "RGB 0-255 float32, redimensionado diretamente para 224x224 (bilinear); a normalização da MobileNetV3 está dentro do modelo",
+  "modelo": "Transfer learning: MobileNetV3Large (ImageNet, congelada) + topo denso otimizado",
+  "descricao": "Base MobileNetV3Large pré-treinada no ImageNet (congelada) e uma camada densa de 256 neurónios (GELU, dropout 0.6), otimizada com PSO/GWO/Grid/Random Search. Treino balanceado por oversampling aleatório.",
+  "topo": {
+    "lr": 0.00031622776601683794,
+    "dropout": 0.6,
+    "unidades": 256,
+    "batch": 256,
+    "l2": 0.0001,
+    "ativacao": "gelu",
+    "camadas": 1
+  },
+  "parametros": 3245452,
+  "tflite_mb": 12.33,
+  "metricas_teste": {
+    "imagens": 2325,
+    "accuracy": 0.9716,
+    "f1_macro": 0.9611,
+    "auc_macro": 0.9992
+  },
+  "data": "2026-11-28"
 }

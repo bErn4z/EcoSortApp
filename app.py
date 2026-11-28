@@ -6,16 +6,13 @@ learning guardado em model/ (formato TFLite) e apresenta a classe prevista e as
 probabilidades das 12 classes. Permite testar várias imagens de seguida.
 """
 import io
-import json
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import streamlit as st
 from PIL import Image, ImageOps
-from ai_edge_litert.interpreter import Interpreter
 
-MODEL_DIR = Path(__file__).parent / "model"
+import modelo
 
 # Nome em português e ecoponto sugerido para cada classe do dataset
 CLASS_INFO = {
@@ -32,30 +29,12 @@ CLASS_INFO = {
     "trash":       ("Lixo indiferenciado", "Contentor de indiferenciados"),
     "white-glass": ("Vidro branco", "Vidrão (verde)"),
 }
-LOW_CONFIDENCE = 0.50
+LOW_CONFIDENCE = 0.70   # no teste: confiança < 0.7 → só ~51% de acertos; ≥ 0.9 → 98.8%
 
 
 @st.cache_resource
 def load_model():
-    info = json.loads((MODEL_DIR / "model_info.json").read_text(encoding="utf-8"))
-    interpreter = Interpreter(model_path=str(MODEL_DIR / "ecosort.tflite"))
-    interpreter.allocate_tensors()
-    return interpreter, info
-
-
-def preprocess(image: Image.Image, size: int) -> np.ndarray:
-    """Igual ao treino: RGB, redimensionamento direto para size×size, valores 0–255."""
-    image = ImageOps.exif_transpose(image).convert("RGB")
-    image = image.resize((size, size), Image.BILINEAR)
-    return np.asarray(image, dtype=np.float32)[None, ...]
-
-
-def predict(interpreter, x: np.ndarray) -> np.ndarray:
-    inp = interpreter.get_input_details()[0]
-    out = interpreter.get_output_details()[0]
-    interpreter.set_tensor(inp["index"], x)
-    interpreter.invoke()
-    return interpreter.get_tensor(out["index"])[0]
+    return modelo.load_model()
 
 
 def show_result(name: str, image: Image.Image, probs: np.ndarray, classes: list[str]):
@@ -108,7 +87,7 @@ if "history" not in st.session_state:
 
 for name, image in images:
     st.divider()
-    probs = predict(interpreter, preprocess(image, info["img_size"]))
+    probs = modelo.predict(interpreter, modelo.preprocess(image, info["img_size"]))
     best, conf = show_result(name, ImageOps.exif_transpose(image), probs, classes)
     entry = (name, best, round(conf, 3))
     if entry not in st.session_state.history:
@@ -125,4 +104,8 @@ if st.session_state.history:
 
 with st.expander("Sobre o modelo"):
     st.write(info.get("descricao", info.get("modelo", "")))
+    if "metricas_teste" in info:
+        m = info["metricas_teste"]
+        st.write(f"Resultados no conjunto de teste ({m['imagens']} imagens nunca vistas no treino): "
+                 f"accuracy {m['accuracy']:.1%} · F1 macro {m['f1_macro']:.3f}")
     st.write(f"Entrada: {info['img_size']}×{info['img_size']} RGB · {len(classes)} classes: " + ", ".join(classes))
