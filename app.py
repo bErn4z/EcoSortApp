@@ -37,7 +37,7 @@ def load_model():
     return modelo.load_model()
 
 
-def show_result(name: str, image: Image.Image, probs: np.ndarray, classes: list[str]):
+def show_result(name: str, image: Image.Image, probs: np.ndarray, classes: list[str], fora: bool = False):
     order = np.argsort(probs)[::-1]
     best = classes[order[0]]
     label, bin_ = CLASS_INFO.get(best, (best, "—"))
@@ -45,9 +45,16 @@ def show_result(name: str, image: Image.Image, probs: np.ndarray, classes: list[
     with col_img:
         st.image(image, caption=name, use_container_width=True)
     with col_res:
-        st.subheader(f"{label}  ·  {probs[order[0]]:.1%}")
-        st.write(f"Classe do modelo: `{best}`  \nDestino sugerido: **{bin_}**")
-        if probs[order[0]] < LOW_CONFIDENCE:
+        if fora:
+            st.subheader("🚫 Não parece um resíduo")
+            st.error("Esta imagem é muito diferente das imagens de resíduos com que o modelo foi treinado "
+                     "(por exemplo: paisagens, plantas, pessoas, comida servida, desenhos ou texto). A classificação "
+                     "abaixo não é fiável. Experimente fotografar apenas o resíduo, centrado e com fundo simples.")
+            st.caption(f"Classe mais parecida, só como indicação: {label} ({best}) · {probs[order[0]]:.1%}")
+        else:
+            st.subheader(f"{label}  ·  {probs[order[0]]:.1%}")
+            st.write(f"Classe do modelo: `{best}`  \nDestino sugerido: **{bin_}**")
+        if not fora and probs[order[0]] < LOW_CONFIDENCE:
             st.warning("Confiança baixa: o modelo não tem a certeza. Experimente outra fotografia, "
                        "com o objeto centrado e fundo simples.")
         table = pd.DataFrame({
@@ -55,7 +62,7 @@ def show_result(name: str, image: Image.Image, probs: np.ndarray, classes: list[
             "Probabilidade": probs[order],
         })
         st.bar_chart(table.set_index("Classe"), horizontal=True, height=330)
-    return best, float(probs[order[0]])
+    return ("fora do âmbito" if fora else best), float(probs[order[0]])
 
 
 st.set_page_config(page_title="EcoSort", page_icon="♻️", layout="wide")
@@ -87,8 +94,9 @@ if "history" not in st.session_state:
 
 for name, image in images:
     st.divider()
-    probs = modelo.predict(interpreter, modelo.preprocess(image, info["img_size"]))
-    best, conf = show_result(name, ImageOps.exif_transpose(image), probs, classes)
+    probs, dist = modelo.predict(interpreter, modelo.preprocess(image, info["img_size"]))
+    best, conf = show_result(name, ImageOps.exif_transpose(image), probs, classes,
+                             fora=modelo.fora_do_dominio(dist, info))
     entry = (name, best, round(conf, 3))
     if entry not in st.session_state.history:
         st.session_state.history.append(entry)
@@ -108,4 +116,7 @@ with st.expander("Sobre o modelo"):
         m = info["metricas_teste"]
         st.write(f"Resultados no conjunto de teste ({m['imagens']} imagens nunca vistas no treino): "
                  f"accuracy {m['accuracy']:.1%} · F1 macro {m['f1_macro']:.3f}")
+    if "ood" in info:
+        st.write("Deteção de imagens que não são resíduos: distância de Mahalanobis das características da "
+                 f"imagem às 12 classes do treino; {info['ood']['descricao']}.")
     st.write(f"Entrada: {info['img_size']}×{info['img_size']} RGB · {len(classes)} classes: " + ", ".join(classes))

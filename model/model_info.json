@@ -34,5 +34,10 @@
     "f1_macro": 0.9611,
     "auc_macro": 0.9992
   },
-  "data": "2026-11-28"
+  "data": "2026-11-28",
+  "ood": {
+    "limiar": 3740.1,
+    "metodo": "Mahalanobis mínima às 12 médias de classe (covariância partilhada, Ledoit-Wolf)",
+    "descricao": "limiar = percentil 99.9 das distâncias na validação (rejeita 0.2% das imagens de teste)"
+  }
 }

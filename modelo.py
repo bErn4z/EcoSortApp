@@ -26,9 +26,18 @@ def preprocess(image: Image.Image, size: int) -> np.ndarray:
     return np.asarray(image, dtype=np.float32)[None, ...]
 
 
-def predict(interpreter, x: np.ndarray) -> np.ndarray:
+def predict(interpreter, x: np.ndarray):
+    """Devolve (probabilidades das 12 classes, distância ao domínio de treino ou None).
+    A distância é a 2.ª saída do modelo (Mahalanobis mínima às médias das classes); as saídas
+    distinguem-se pela forma: (1, 12) = probabilidades, (1, 1) = distância."""
     inp = interpreter.get_input_details()[0]
-    out = interpreter.get_output_details()[0]
     interpreter.set_tensor(inp["index"], x)
     interpreter.invoke()
-    return interpreter.get_tensor(out["index"])[0]
+    outs = {int(o["shape"][-1]): interpreter.get_tensor(o["index"])[0] for o in interpreter.get_output_details()}
+    dist = float(outs[1][0]) if 1 in outs else None
+    return outs[12], dist
+
+
+def fora_do_dominio(dist, info) -> bool:
+    """True se a imagem estiver mais longe do treino do que 99% das imagens de validação."""
+    return dist is not None and "ood" in info and dist > info["ood"]["limiar"]
