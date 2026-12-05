@@ -39,5 +39,5 @@ def predict(interpreter, x: np.ndarray):
 
 
 def fora_do_dominio(dist, info) -> bool:
-    """True se a imagem estiver mais longe do treino do que 99% das imagens de validação."""
+    """True se a imagem estiver mais longe do treino do que 99.9% das imagens de validação."""
     return dist is not None and "ood" in info and dist > info["ood"]["limiar"]
